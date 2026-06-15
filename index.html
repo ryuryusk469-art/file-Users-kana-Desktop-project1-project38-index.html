@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日本語単語学習アプリ / Japanese Vocabulary Learning App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', 'Hiragino Sans', 'Meiryo', sans-serif;
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #4a5568;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            color: #718096;
+            margin-bottom: 25px;
+            font-size: 0.9em;
+        }
+
+        /* めくるアニメーション用のステージ */
+        .card-stage {
+            perspective: 1000px;
+            margin: 20px 0;
+        }
+
+        /* カードのベース */
+        .card {
+            width: 100%;
+            min-height: 300px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        /* 「答えを見る」時にクラスを付与して回転させる */
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        /* カードの表面と裏面の共通設定 */
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            backface-visibility: hidden;
+            border-radius: 15px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            border: 2px solid #e2e8f0;
+        }
+
+        /* 1枚目のスライド（表面：ひらがなのみ） */
+        .card-front {
+            background: linear-gradient(135deg, #fdfbf7 0%, #f5f7fa 100%);
+        }
+
+        /* 2枚目のスライド（裏面：ローマ字・英語の答え） */
+        .card-back {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8f0 100%);
+            transform: rotateY(180deg); /* あらかじめ裏返しておく */
+            border-color: #cbd5e1;
+        }
+
+        .word-jp {
+            font-size: 3.8em;
+            color: #2d3748;
+            margin: 10px 0;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .word-romaji {
+            font-size: 1.8em;
+            color: #2b6cb0;
+            margin: 5px 0;
+            font-style: italic;
+            font-weight: bold;
+        }
+
+        .word-en {
+            font-size: 1.6em;
+            color: #4a5568;
+            margin: 5px 0;
+            font-weight: 500;
+        }
+
+        .image-placeholder {
+            width: 130px;
+            height: 130px;
+            margin-bottom: 10px;
+            background: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4em;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        .hint-text {
+            font-size: 0.9em;
+            color: #a0aec0;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #4facfe;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 10px rgba(79, 172, 254, 0.3);
+        }
+
+        button:hover {
+            background: #00f2fe;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 242, 254, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        /* 答えを見る・戻すボタン */
+        .flip-btn {
+            background: #48bb78;
+            box-shadow: 0 4px 10px rgba(72, 187, 120, 0.3);
+        }
+        .flip-btn:hover {
+            background: #38a169;
+            box-shadow: 0 6px 15px rgba(56, 161, 105, 0.4);
+        }
+
+        .audio-btn {
+            background: #ff9a9e;
+            font-size: 1.3em;
+            padding: 15px 30px;
+            width: 100%;
+            max-width: 300px;
+            box-shadow: 0 4px 10px rgba(255, 154, 158, 0.4);
+            margin-top: 10px;
+        }
+
+        .audio-btn:hover {
+            background: #fecfef;
+            box-shadow: 0 6px 15px rgba(254, 207, 239, 0.4);
+            color: #4a5568;
+        }
+
+        .progress {
+            margin-top: 25px;
+            color: #a0aec0;
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+
+        .word-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            margin-top: 25px;
+            border-top: 1px solid #edf2f7;
+            padding-top: 20px;
+        }
+
+        .word-btn {
+            padding: 10px;
+            font-size: 0.9em;
+            background: #edf2f7;
+            color: #4a5568;
+            box-shadow: none;
+        }
+
+        .word-btn:hover {
+            background: #e2e8f0;
+            color: #2d3748;
+            box-shadow: none;
+            transform: none;
+        }
+
+        .word-btn.active {
+            background: #4facfe;
+            color: white;
+            box-shadow: 0 4px 10px rgba(79, 172, 254, 0.2);
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            .word-jp { font-size: 3em; }
+            h1 { font-size: 1.6em; }
+            .card { min-height: 280px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎌 日本語単語学習 🎌</h1>
+        <p class="subtitle">Japanese Vocabulary Learning App</p>
+        
+        <div class="card-stage">
+            <div class="card" id="flashCard" onclick="toggleFlip()">
+                <div class="card-front">
+                    <div class="image-placeholder" id="imageDisplay">🐶</div>
+                    <div class="word-jp" id="wordJP">いぬ</div>
+                    <div class="hint-text">👆 クリックでローマ字を見る / Click to reveal</div>
+                </div>
+                <div class="card-back">
+                    <div class="word-romaji" id="wordRomaji">Inu</div>
+                    <div class="word-en" id="wordEN">Dog</div>
+                    <div class="hint-text">👆 クリックでもどる / Click to go back</div>
+                </div>
+            </div>
+        </div>
+
+        <button class="flip-btn" id="flipBtn" onclick="toggleFlip()">👀 こたえを見る / Show Answer</button>
+        
+        <br>
+        <button class="audio-btn" onclick="playAudio()">🔊 音声 / Play Sound</button>
+
+        <div class="controls">
+            <button onclick="previousWord()">⬅️ 前 / Previous</button>
+            <button onclick="nextWord()">次 / Next ➡️</button>
+            <button onclick="randomWord()">🎲 ランダム / Random</button>
+        </div>
+
+        <div class="progress" id="progress">1 / 10</div>
+
+        <div class="word-list" id="wordList"></div>
+    </div>
+
+    <script>
+        const vocabulary = [
+            { jp: 'いぬ', romaji: 'Inu', en: 'Dog', emoji: '🐶' },
+            { jp: 'ねこ', romaji: 'Neko', en: 'Cat', emoji: '🐱' },
+            { jp: 'とり', romaji: 'Tori', en: 'Bird', emoji: '🐦' },
+            { jp: 'さる', romaji: 'Saru', en: 'Monkey', emoji: '🐵' },
+            { jp: 'くま', romaji: 'Kuma', en: 'Bear', emoji: '🐻' },
+            { jp: 'すいか', romaji: 'Suika', en: 'Watermelon', emoji: '🍉' },
+            { jp: 'こめ', romaji: 'Kome', en: 'Rice', emoji: '🍚' },
+            { jp: 'みかん', romaji: 'Mikan', en: 'Mandarin Orange', emoji: '🍊' },
+            { jp: 'なす', romaji: 'Nasu', en: 'Eggplant', emoji: '🍆' },
+            { jp: 'とまと', romaji: 'Tomato', en: 'Tomato', emoji: '🍅' }
+        ];
+
+        let currentIndex = 0;
+        let isFlipped = false;
+
+        // 初期化 / Initialize
+        function init() {
+            displayWord(currentIndex);
+            createWordList();
+        }
+
+        // 単語を表示 / Display word
+        function displayWord(index) {
+            // 次の単語に移るときは、必ず「ひらがな（表面）」の状態に戻す
+            const card = document.getElementById('flashCard');
+            card.classList.remove('flipped');
+            isFlipped = false;
+            document.getElementById('flipBtn').textContent = "👀 こたえを見る / Show Answer";
+
+            const word = vocabulary[index];
+            document.getElementById('wordJP').textContent = word.jp;
+            document.getElementById('wordRomaji').textContent = word.romaji;
+            document.getElementById('wordEN').textContent = word.en;
+            document.getElementById('imageDisplay').textContent = word.emoji;
+            document.getElementById('progress').textContent = `${index + 1} / ${vocabulary.length}`;
+            
+            updateWordListButtons();
+        }
+
+        // カードをひっくり返す（スライド切り替え）
+        function toggleFlip() {
+            const card = document.getElementById('flashCard');
+            const flipBtn = document.getElementById('flipBtn');
+            
+            if (!isFlipped) {
+                card.classList.add('flipped');
+                flipBtn.textContent = "🙈 こたえを隠す / Hide Answer";
+                isFlipped = true;
+            } else {
+                card.classList.remove('flipped');
+                flipBtn.textContent = "👀 こたえを見る / Show Answer";
+                isFlipped = false;
+            }
+        }
+
+        // 次の単語 / Next word
+        function nextWord() {
+            currentIndex = (currentIndex + 1) % vocabulary.length;
+            displayWord(currentIndex);
+        }
+
+        // 前の単語 / Previous word
+        function previousWord() {
+            currentIndex = (currentIndex - 1 + vocabulary.length) % vocabulary.length;
+            displayWord(currentIndex);
+        }
+
+        // ランダムな単語 / Random word
+        function randomWord() {
+            currentIndex = Math.floor(Math.random() * vocabulary.length);
+            displayWord(currentIndex);
+        }
+
+        // 音声再生 / Play audio
+        function playAudio() {
+            const word = vocabulary[currentIndex];
+            const utterance = new SpeechSynthesisUtterance(word.jp);
+            utterance.lang = 'ja-JP'; 
+            utterance.rate = 0.75;    
+            
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 単語リストを作成 / Create word list
+        function createWordList() {
+            const listContainer = document.getElementById('wordList');
+            vocabulary.forEach((word, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'word-btn';
+                btn.textContent = `${word.emoji} ${word.jp}`;
+                btn.onclick = () => {
+                    currentIndex = index;
+                    displayWord(currentIndex);
+                };
+                listContainer.appendChild(btn);
+            });
+        }
+
+        // 単語リストボタンの更新 / Update word list buttons
+        function updateWordListButtons() {
+            const buttons = document.querySelectorAll('.word-btn');
+            buttons.forEach((btn, index) => {
+                if (index === currentIndex) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        // キーボード操作 / Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextWord();
+            if (e.key === 'ArrowLeft') previousWord();
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                toggleFlip(); // 上下の矢印キーでもめくれるように追加
+            }
+            if (e.key === ' ') {
+                e.preventDefault(); 
+                playAudio();
+            }
+        });
+
+        // 初期化実行 / Run initialization
+        init();
+    </script>
+</body>
+</html>
